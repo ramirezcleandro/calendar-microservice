@@ -1,0 +1,65 @@
+# Stack autónomo para el servidor de despliegue (DigitalOcean).
+# Incluye su propia base de datos y RabbitMQ para no depender de la
+# infraestructura compartida del curso.
+services:
+
+  calendario-postgres:
+    image: postgres:16
+    container_name: calendario-postgres
+    restart: always
+    environment:
+      POSTGRES_DB: calendario_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - calendario_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d calendario_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  calendario-rabbitmq:
+    image: rabbitmq:3-management
+    container_name: calendario-rabbitmq
+    restart: always
+    environment:
+      RABBITMQ_DEFAULT_USER: admin
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+
+  calendario-webapi:
+    image: ${DOCKERHUB_USER}/calendario-webapi:${IMAGE_TAG:-latest}
+    container_name: calendario-webapi
+    restart: unless-stopped
+    ports:
+      - "7020:7020"
+    depends_on:
+      calendario-postgres:
+        condition: service_healthy
+      calendario-rabbitmq:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__CalendarioDatabase: "Host=calendario-postgres;Port=5432;Database=calendario_db;Username=postgres;Password=${POSTGRES_PASSWORD};"
+      Jwt__Key: ${JWT_KEY}
+      Jwt__Issuer: "api_security"
+      Jwt__Audience: "*"
+      RabbitMQ__Host: "calendario-rabbitmq"
+      RabbitMQ__Port: "5672"
+      RabbitMQ__UserName: "admin"
+      RabbitMQ__Password: ${RABBITMQ_PASSWORD}
+      RabbitMQ__VirtualHost: "/"
+      RabbitMQ__DeadLetterExchange: "dead-letter-exchange"
+      Consul__Host: "http://localhost:8500"
+      Consul__ServiceName: "calendario-webapi"
+      Consul__ServiceAddress: "localhost"
+      Consul__ServicePort: "7020"
+      Consul__HealthCheckEndpoint: "/health"
+
+volumes:
+  calendario_pgdata:

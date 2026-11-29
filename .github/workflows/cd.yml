@@ -1,16 +1,14 @@
 name: CD - Build image & deploy to Droplet
 
-# CD desactivado temporalmente: el droplet no está disponible.
-# Se ejecuta solo de forma manual (Actions → CD → Run workflow).
-# Para reactivar el deploy automático tras cada CI exitosa,
-# descomentar el bloque workflow_run.
+# Se ejecuta automáticamente cuando el CI de main termina con éxito,
+# o a mano desde Actions → CD → Run workflow.
 on:
   workflow_dispatch:
-  # workflow_run:
-  #   workflows: ["CI - Build, Test & SonarCloud"]
-  #   types:
-  #     - completed
-  #   branches: [main]
+  workflow_run:
+    workflows: ["CI - Build, Test & SonarCloud"]
+    types:
+      - completed
+    branches: [main]
 
 jobs:
   deploy:
@@ -20,7 +18,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -32,7 +30,7 @@ jobs:
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Build and push image
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v6
         with:
           context: ./src/CalendarioEntregas
           file: ./src/CalendarioEntregas/CalendarioEntregas.WebApi/Dockerfile
@@ -43,33 +41,26 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Deploy to Droplet over SSH
+      # Llama por SSH al script de despliegue que vive en el servidor
+      - name: Deploy to Droplet over SSH (deploy.sh)
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.DROPLET_HOST }}
           username: ${{ secrets.DROPLET_USER }}
           key: ${{ secrets.DROPLET_SSH_KEY }}
-          script: |
-            set -e
-            cd /opt/calendar-service
-            git pull origin main
-            cd src/CalendarioEntregas
-            docker compose pull
-            docker compose up -d
-            docker image prune -f
+          command_timeout: 10m
+          script: bash /opt/calendar-service/deploy/deploy.sh ${{ github.sha }}
 
-      - name: Verify service health
+      - name: Verify service health from outside
         run: |
-          echo "Esperando 60s para que el servicio arranque..."
-          sleep 60
           for i in $(seq 1 10); do
             STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://${{ secrets.DROPLET_HOST }}:7020/health)
             if [ "$STATUS" = "200" ]; then
-              echo "Servicio healthy en el droplet"
+              echo "Servicio disponible públicamente"
               exit 0
             fi
-            echo "Intento $i: status $STATUS, reintentando en 15s..."
-            sleep 15
+            echo "Intento $i: status $STATUS, reintentando en 10s..."
+            sleep 10
           done
-          echo "Healthcheck falló despues de 10 intentos"
+          echo "El servicio no responde desde internet"
           exit 1
