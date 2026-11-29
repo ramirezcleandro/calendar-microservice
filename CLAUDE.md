@@ -39,5 +39,6 @@ dotnet format whitespace calendar-service.sln --verify-no-changes
   - `pre-commit`: `dotnet format` sobre los `.cs` en staging + pruebas unitarias.
   - `pre-push`: verifica formato (tabs) y compila con los analizadores de Sonar.
 - **GitHub Actions** (`.github/workflows/ci.yml`): restore → SonarCloud begin → build → test con cobertura → SonarCloud end → gate de cobertura 80 %.
-- **CD** (`.github/workflows/cd.yml`): tras CI exitosa en `main`, construye la imagen Docker y despliega.
+- **CD** (`.github/workflows/cd.yml`): tras CI exitosa en `main`, construye la imagen Docker, la publica en Docker Hub y por SSH ejecuta `deploy/deploy.sh` en el droplet.
+- **Servidor** (`deploy/`): `setup-server.sh` prepara un Ubuntu nuevo (una sola vez); `deploy.sh` actualiza y levanta `docker-compose.prod.yml` (PostgreSQL + RabbitMQ + API) y verifica `/health`.
 - No usar `--no-verify` para saltarse los hooks.
