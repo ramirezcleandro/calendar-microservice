@@ -8,8 +8,11 @@ APP_DIR=/opt/calendar-service
 REPO_URL=https://github.com/ramirezcleandro/calendar-microservice.git
 DOCKERHUB_USER=curbonato
 
+IS_WSL=false
+grep -qi microsoft /proc/version && IS_WSL=true
+
 echo "==> Swap de 2 GB (por si la máquina tiene poca RAM)"
-if [ ! -f /swapfile ]; then
+if [ "$IS_WSL" = false ] && [ ! -f /swapfile ]; then
 	fallocate -l 2G /swapfile
 	chmod 600 /swapfile
 	mkswap /swapfile > /dev/null
@@ -41,12 +44,14 @@ EOF
 	chmod 600 "$ENV_FILE"
 fi
 
-echo "==> Firewall: SSH y puerto de la API"
-ufw allow OpenSSH > /dev/null
-ufw allow 7020/tcp > /dev/null
-ufw --force enable > /dev/null
+if [ "$IS_WSL" = false ]; then
+	echo "==> Firewall: SSH y puerto de la API"
+	ufw allow OpenSSH > /dev/null
+	ufw allow 7020/tcp > /dev/null
+	ufw --force enable > /dev/null
+fi
 
 echo "==> Primer despliegue"
 bash "$APP_DIR/deploy/deploy.sh" latest
 
-echo "Servidor listo: http://$(curl -fs ifconfig.me):7020/swagger"
+echo "Servidor listo: http://localhost:7020/swagger"
