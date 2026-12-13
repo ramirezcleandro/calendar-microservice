@@ -10,6 +10,7 @@ using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 using Prometheus;
 using Serilog;
+using Serilog.Formatting.Compact;
 using Serilog.Sinks.Grafana.Loki;
 using System.Text;
 
@@ -17,12 +18,21 @@ const string ServiceName = "calendario-entregas";
 
 var lokiUri = Environment.GetEnvironmentVariable("Loki__Uri");
 
+// LOG_FORMAT=json → logs estructurados (CLEF) en stdout, para que un agente
+// (Grafana Alloy) los recolecte y los envíe a Loki. Sin la variable se usa el
+// formato de texto legible para desarrollo local.
+var useJsonLogs = string.Equals(
+	Environment.GetEnvironmentVariable("LOG_FORMAT"), "json", StringComparison.OrdinalIgnoreCase);
+
 var loggerConfig = new LoggerConfiguration()
 	.Enrich.FromLogContext()
 	.Enrich.WithMachineName()
 	.Enrich.WithThreadId()
-	.Enrich.WithProperty("Service", ServiceName)
-	.WriteTo.Console(outputTemplate:
+	.Enrich.WithProperty("Service", ServiceName);
+
+loggerConfig = useJsonLogs
+	? loggerConfig.WriteTo.Console(new RenderedCompactJsonFormatter())
+	: loggerConfig.WriteTo.Console(outputTemplate:
 		"[{Timestamp:yyyy-MM-dd HH:mm:ss.fff} {Level:u3}] [{Service}] [{TraceId} {SpanId}] {Message:lj} {Properties:j}{NewLine}{Exception}");
 
 if (!string.IsNullOrWhiteSpace(lokiUri))
