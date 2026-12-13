@@ -40,7 +40,7 @@ dotnet format whitespace calendar-service.sln --verify-no-changes
   - `pre-push`: verifica formato (tabs) y compila con los analizadores de Sonar.
 - **Ramas**: `main` y `develop` protegidas (sin commits directos). Flujo: rama de trabajo → PR a `develop` → PR de `develop` a `main`.
 - **CI** (`.github/workflows/ci.yml`): solo en Pull Requests hacia `main`/`develop` (opened, synchronize, reopened, review_requested). restore → SonarCloud begin → build → test con cobertura → SonarCloud end → gate de cobertura 80 %.
-- **Release** (`.github/workflows/cd.yml`): solo con push a `main`. Dos jobs: `build` (compila + tests) → `release` (imagen Docker a Docker Hub + SSH que ejecuta `deploy/deploy.sh` en el droplet).
-- **Servidor** (`deploy/`): `setup-server.sh` prepara un Ubuntu nuevo (idempotente); `deploy.sh` actualiza y levanta `docker-compose.prod.yml` (PostgreSQL + RabbitMQ + API + monitoreo), genera secretos faltantes en `.env` y verifica `/health` y Grafana.
+- **Release** (`.github/workflows/cd.yml`): solo con push a `main`. Dos jobs: `build` (compila + tests + análisis SonarCloud de `main`) → `release` (imagen Docker a Docker Hub + SSH que ejecuta `deploy/deploy.sh` en el droplet).
+- **Servidor** (`deploy/`): `setup-server.sh` prepara un Ubuntu nuevo (idempotente); `deploy.sh` actualiza y levanta `docker-compose.prod.yml` (PostgreSQL + RabbitMQ + Consul + API + monitoreo; `rabbitmq-init` crea exchanges, colas y bindings con `deploy/rabbitmq/init-topology.sh`), genera secretos faltantes en `.env` y verifica `/health` y Grafana.
 - **Monitoreo** (`deploy/monitoring/`): Grafana (puerto 3000, único expuesto junto a la API) + Prometheus (métricas) + Loki (logs) + Alloy (recolector de logs de contenedores) + node-exporter + cAdvisor. Datasources y dashboards por provisioning: se modifican editando los archivos, no desde la UI. La API escribe logs JSON (CLEF) cuando `LOG_FORMAT=json`.
 - No usar `--no-verify` para saltarse los hooks.

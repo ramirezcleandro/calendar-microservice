@@ -15,6 +15,8 @@ concurrency:
 jobs:
   # ─────────────────────────────────────────────────────────────
   # Job 1: Compilación + pruebas. Si falla, NO se despliega nada.
+  # También actualiza el análisis de SonarCloud de la rama main
+  # (el CI solo analiza Pull Requests).
   # ─────────────────────────────────────────────────────────────
   build:
     name: Build & Test
@@ -23,20 +25,48 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # historial completo para SonarCloud
 
       - name: Setup .NET 8
         uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '8.0.x'
 
+      - name: Install SonarScanner
+        run: dotnet tool install --global dotnet-sonarscanner
+
       - name: Restore dependencies
         run: dotnet restore calendar-service.sln
+
+      - name: Begin SonarCloud analysis (main)
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          dotnet sonarscanner begin \
+            /k:"ramirezcleandro_calendar-microservice" \
+            /o:"ramirezcleandro" \
+            /d:sonar.host.url="https://sonarcloud.io" \
+            /d:sonar.token="${SONAR_TOKEN}" \
+            /d:sonar.cs.opencover.reportsPaths="**/coverage.opencover.xml" \
+            /d:sonar.exclusions="**/Migrations/**,**/bin/**,**/obj/**" \
+            /d:sonar.coverage.exclusions="**/CalendarioEntregas.Infrastructure/**,**/CalendarioEntregas.WebApi/**,tests/**"
 
       - name: Build
         run: dotnet build calendar-service.sln --no-restore --configuration Release
 
       - name: Run unit tests
-        run: dotnet test calendar-service.sln --no-build --configuration Release --verbosity normal
+        run: |
+          dotnet test calendar-service.sln \
+            --no-build \
+            --configuration Release \
+            --settings tests/CalendarioEntregas.Tests/coverlet.runsettings \
+            --collect:"XPlat Code Coverage"
+
+      - name: End SonarCloud analysis (main)
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: dotnet sonarscanner end /d:sonar.token="${SONAR_TOKEN}"
 
   # ─────────────────────────────────────────────────────────────
   # Job 2: Release. Solo corre si el job "build" terminó con éxito.
