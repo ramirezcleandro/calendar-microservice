@@ -38,7 +38,9 @@ dotnet format whitespace calendar-service.sln --verify-no-changes
 - **Husky + lint-staged** (`npm install` instala los hooks):
   - `pre-commit`: `dotnet format` sobre los `.cs` en staging + pruebas unitarias.
   - `pre-push`: verifica formato (tabs) y compila con los analizadores de Sonar.
-- **GitHub Actions** (`.github/workflows/ci.yml`): restore → SonarCloud begin → build → test con cobertura → SonarCloud end → gate de cobertura 80 %.
-- **CD** (`.github/workflows/cd.yml`): tras CI exitosa en `main`, construye la imagen Docker, la publica en Docker Hub y por SSH ejecuta `deploy/deploy.sh` en el droplet.
-- **Servidor** (`deploy/`): `setup-server.sh` prepara un Ubuntu nuevo (una sola vez); `deploy.sh` actualiza y levanta `docker-compose.prod.yml` (PostgreSQL + RabbitMQ + API) y verifica `/health`.
+- **Ramas**: `main` y `develop` protegidas (sin commits directos). Flujo: rama de trabajo → PR a `develop` → PR de `develop` a `main`.
+- **CI** (`.github/workflows/ci.yml`): solo en Pull Requests hacia `main`/`develop` (opened, synchronize, reopened, review_requested). restore → SonarCloud begin → build → test con cobertura → SonarCloud end → gate de cobertura 80 %.
+- **Release** (`.github/workflows/cd.yml`): solo con push a `main`. Dos jobs: `build` (compila + tests) → `release` (imagen Docker a Docker Hub + SSH que ejecuta `deploy/deploy.sh` en el droplet).
+- **Servidor** (`deploy/`): `setup-server.sh` prepara un Ubuntu nuevo (idempotente); `deploy.sh` actualiza y levanta `docker-compose.prod.yml` (PostgreSQL + RabbitMQ + API + monitoreo), genera secretos faltantes en `.env` y verifica `/health` y Grafana.
+- **Monitoreo** (`deploy/monitoring/`): Grafana (puerto 3000, único expuesto junto a la API) + Prometheus (métricas) + Loki (logs) + Alloy (recolector de logs de contenedores) + node-exporter + cAdvisor. Datasources y dashboards por provisioning: se modifican editando los archivos, no desde la UI. La API escribe logs JSON (CLEF) cuando `LOG_FORMAT=json`.
 - No usar `--no-verify` para saltarse los hooks.
