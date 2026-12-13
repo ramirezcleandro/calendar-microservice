@@ -1,10 +1,12 @@
 name: CI - Build, Test & SonarCloud
 
+# Solo se ejecuta cuando se abre/actualiza un Pull Request hacia main o develop,
+# o cuando se solicita un review en ese PR. Ya NO corre con push directo:
+# el push a main lo maneja el workflow de Release (cd.yml).
 on:
-  push:
-    branches: [ main ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, develop ]
+    types: [ opened, synchronize, reopened, review_requested ]
 
 jobs:
   build:
