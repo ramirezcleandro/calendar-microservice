@@ -3,46 +3,51 @@
 # (subconjunto de ms-infrastructure/rabbitmq/definitions.json del curso).
 #
 # Lo ejecuta el contenedor efímero "rabbitmq-init" en cada despliegue, usando la
-# API HTTP de management. Las llamadas PUT son idempotentes: repetirlas no duplica nada.
+# API HTTP de management. Es idempotente: repetirlo no duplica nada.
 #
-# Variables de entorno: RABBITMQ_HOST, RABBITMQ_USER, RABBITMQ_PASSWORD
+# Variables de entorno (definidas en docker-compose.prod.yml):
+#   RABBITMQ_API_URL   URL base de la API de management (red interna de Docker)
+#   RABBITMQ_USER      usuario administrador
+#   RABBITMQ_PASSWORD  contraseña (desde deploy/.env)
 set -eu
 
-API="http://${RABBITMQ_HOST}:15672/api"
 VHOST="%2F" # vhost "/" codificado para URL
 
-put() {
-	# $1 = ruta de la API, $2 = cuerpo JSON
-	code=$(curl -s -o /dev/null -w "%{http_code}" -u "${RABBITMQ_USER}:${RABBITMQ_PASSWORD}" \
-		-H "content-type: application/json" -X PUT "${API}/$1" -d "$2")
-	case "$code" in
-		2??) echo "  OK   $1" ;;
-		*) echo "  ERROR ($code) $1" && exit 1 ;;
-	esac
-}
+# Llama a la API de management y aborta si la respuesta no es 2xx.
+request() {
+	local method="$1"
+	local path="$2"
+	local body="$3"
+	local code
 
-post() {
-	code=$(curl -s -o /dev/null -w "%{http_code}" -u "${RABBITMQ_USER}:${RABBITMQ_PASSWORD}" \
-		-H "content-type: application/json" -X POST "${API}/$1" -d "$2")
+	code=$(curl -s -o /dev/null -w "%{http_code}" \
+		-u "${RABBITMQ_USER}:${RABBITMQ_PASSWORD}" \
+		-H "content-type: application/json" \
+		-X "$method" "${RABBITMQ_API_URL}/${path}" -d "$body")
+
 	case "$code" in
-		2??) echo "  OK   $1 $2" ;;
-		*) echo "  ERROR ($code) $1" && exit 1 ;;
+		2??) echo "  OK    $method $path" ;;
+		*)
+			echo "  ERROR $code: $method $path" >&2
+			exit 1
+			;;
 	esac
 }
 
 echo "==> Exchanges"
-put "exchanges/${VHOST}/meal-plans" '{"type":"topic","durable":true}'           # publica ms-meal-plans; consume este servicio
-put "exchanges/${VHOST}/patients" '{"type":"topic","durable":true}'             # publica ms-patients
-put "exchanges/${VHOST}/calendar" '{"type":"topic","durable":true}'             # publica este servicio
-put "exchanges/${VHOST}/dead-letter-exchange" '{"type":"fanout","durable":true}'
+request PUT "exchanges/${VHOST}/meal-plans" '{"type":"topic","durable":true}'
+request PUT "exchanges/${VHOST}/patients" '{"type":"topic","durable":true}'
+request PUT "exchanges/${VHOST}/calendar" '{"type":"topic","durable":true}'
+request PUT "exchanges/${VHOST}/dead-letter-exchange" '{"type":"fanout","durable":true}'
 
 echo "==> Colas"
-put "queues/${VHOST}/ms-calendar-queue" '{"durable":true,"arguments":{"x-dead-letter-exchange":"dead-letter-exchange"}}'
-put "queues/${VHOST}/dlq" '{"durable":true}'
+request PUT "queues/${VHOST}/ms-calendar-queue" '{"durable":true,"arguments":{"x-dead-letter-exchange":"dead-letter-exchange"}}'
+request PUT "queues/${VHOST}/dlq" '{"durable":true}'
 
-echo "==> Bindings (POST: RabbitMQ no duplica un binding idéntico)"
-post "bindings/${VHOST}/e/meal-plans/q/ms-calendar-queue" '{"routing_key":"meal-plan.*"}'
-post "bindings/${VHOST}/e/patients/q/ms-calendar-queue" '{"routing_key":"patient.*"}'
-post "bindings/${VHOST}/e/dead-letter-exchange/q/dlq" '{"routing_key":""}'
+# POST: RabbitMQ no duplica un binding idéntico (misma routing key y argumentos)
+echo "==> Bindings"
+request POST "bindings/${VHOST}/e/meal-plans/q/ms-calendar-queue" '{"routing_key":"meal-plan.*"}'
+request POST "bindings/${VHOST}/e/patients/q/ms-calendar-queue" '{"routing_key":"patient.*"}'
+request POST "bindings/${VHOST}/e/dead-letter-exchange/q/dlq" '{"routing_key":""}'
 
 echo "Topología de RabbitMQ lista"

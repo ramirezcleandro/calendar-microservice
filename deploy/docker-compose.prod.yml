@@ -63,7 +63,7 @@ services:
       calendario-rabbitmq:
         condition: service_healthy
     environment:
-      RABBITMQ_HOST: calendario-rabbitmq
+      RABBITMQ_API_URL: http://calendario-rabbitmq:15672/api # solo red interna de Docker
       RABBITMQ_USER: admin
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
     volumes:
