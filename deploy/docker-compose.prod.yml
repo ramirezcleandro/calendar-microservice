@@ -36,16 +36,56 @@ services:
   calendario-rabbitmq:
     image: rabbitmq:3-management
     container_name: calendario-rabbitmq
+    # Nombre de host fijo: RabbitMQ guarda sus datos por nombre de nodo (rabbit@<host>);
+    # sin esto, cada contenedor nuevo tendría otro nombre y no reutilizaría el volumen.
+    hostname: calendario-rabbitmq
     restart: always
     logging: *default-logging
     environment:
       RABBITMQ_DEFAULT_USER: admin
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    volumes:
+      - calendario_rabbitmq_data:/var/lib/rabbitmq
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 10s
       timeout: 10s
       retries: 10
+
+  # Contenedor efímero: crea exchanges, colas y bindings (idempotente) y termina.
+  # En la infraestructura compartida del curso esto lo hace definitions.json.
+  rabbitmq-init:
+    image: curlimages/curl:8.17.0
+    container_name: rabbitmq-init
+    restart: "no"
+    logging: *default-logging
+    depends_on:
+      calendario-rabbitmq:
+        condition: service_healthy
+    environment:
+      RABBITMQ_HOST: calendario-rabbitmq
+      RABBITMQ_USER: admin
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+    volumes:
+      - ./rabbitmq/init-topology.sh:/init-topology.sh:ro
+    entrypoint: ["sh", "/init-topology.sh"]
+
+  # Service discovery: la API se registra al arrancar y Consul verifica su /health.
+  # Solo accesible dentro de la red Docker.
+  consul:
+    image: hashicorp/consul:1.21
+    container_name: consul
+    restart: unless-stopped
+    logging: *default-logging
+    command: agent -server -bootstrap-expect=1 -ui -client=0.0.0.0 -node=calendario-droplet -data-dir=/consul/data
+    volumes:
+      - consul_data:/consul/data
+    healthcheck:
+      # Sano cuando el cluster de un nodo ya eligió líder
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8500/v1/status/leader | grep -q ':'"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
 
   calendario-webapi:
     image: ${DOCKERHUB_USER}/calendario-webapi:${IMAGE_TAG:-latest}
@@ -57,7 +97,9 @@ services:
     depends_on:
       calendario-postgres:
         condition: service_healthy
-      calendario-rabbitmq:
+      rabbitmq-init:
+        condition: service_completed_successfully
+      consul:
         condition: service_healthy
     environment:
       ASPNETCORE_ENVIRONMENT: Development
@@ -72,9 +114,9 @@ services:
       RabbitMQ__Password: ${RABBITMQ_PASSWORD}
       RabbitMQ__VirtualHost: "/"
       RabbitMQ__DeadLetterExchange: "dead-letter-exchange"
-      Consul__Host: "http://localhost:8500"
+      Consul__Host: "http://consul:8500"
       Consul__ServiceName: "calendario-webapi"
-      Consul__ServiceAddress: "localhost"
+      Consul__ServiceAddress: "calendario-webapi" # dirección con la que Consul llega al /health
       Consul__ServicePort: "7020"
       Consul__HealthCheckEndpoint: "/health"
 
@@ -184,6 +226,8 @@ services:
 
 volumes:
   calendario_pgdata:
+  calendario_rabbitmq_data:
+  consul_data:
   grafana_data:
   prometheus_data:
   loki_data:
