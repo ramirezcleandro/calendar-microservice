@@ -1,0 +1,77 @@
+// Grafana Alloy: agente que recolecta los logs de TODOS los contenedores
+// Docker del servidor y los envía a Loki. La aplicación no sabe que Loki
+// existe: solo escribe en stdout.
+//
+// Flujo:  discovery.docker → discovery.relabel → loki.source.docker
+//         → loki.process (parseo JSON) → loki.write (Loki)
+
+// 1. Descubre los contenedores que están corriendo (vía el socket de Docker)
+discovery.docker "contenedores" {
+	host             = "unix:///var/run/docker.sock"
+	refresh_interval = "10s"
+}
+
+// 2. Convierte metadatos de Docker en etiquetas de Loki
+discovery.relabel "contenedores" {
+	targets = []
+
+	// Nombre del contenedor (Docker lo entrega como "/calendario-webapi")
+	rule {
+		source_labels = ["__meta_docker_container_name"]
+		regex         = "/(.*)"
+		target_label  = "container"
+	}
+
+	// Nombre del servicio en docker-compose
+	rule {
+		source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+		target_label  = "service"
+	}
+}
+
+// 3. Lee los logs (stdout/stderr) de cada contenedor descubierto
+loki.source.docker "contenedores" {
+	host          = "unix:///var/run/docker.sock"
+	targets       = discovery.docker.contenedores.targets
+	relabel_rules = discovery.relabel.contenedores.rules
+	labels        = {
+		environment = "production",
+	}
+	forward_to = [loki.process.logs.receiver]
+}
+
+// 4. Procesa los logs antes de enviarlos
+loki.process "logs" {
+	// Solo la API escribe JSON (formato CLEF de Serilog con LOG_FORMAT=json)
+	stage.match {
+		selector = "{service=\"calendario-webapi\"}"
+
+		// Extrae el nivel ("@l"). CLEF lo omite cuando es Information.
+		stage.json {
+			expressions = {
+				level = "\"@l\"",
+			}
+		}
+
+		stage.template {
+			source   = "level"
+			template = "{{ if .Value }}{{ .Value }}{{ else }}Information{{ end }}"
+		}
+
+		// El nivel pasa a ser etiqueta: permite filtrar {level="Error"} en Grafana
+		stage.labels {
+			values = {
+				level = "",
+			}
+		}
+	}
+
+	forward_to = [loki.write.loki.receiver]
+}
+
+// 5. Envía los logs a Loki
+loki.write "loki" {
+	endpoint {
+		url = "http://loki:3100/loki/api/v1/push"
+	}
+}

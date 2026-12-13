@@ -1,0 +1,1769 @@
+{
+	"uid": "calendario-api",
+	"title": "Calendario de Entregas - API",
+	"description": "Salud, tráfico, latencia, base de datos, mensajería y logs del microservicio.",
+	"tags": [
+		"nutricenter",
+		"calendario-entregas"
+	],
+	"timezone": "browser",
+	"editable": true,
+	"refresh": "30s",
+	"time": {
+		"from": "now-1h",
+		"to": "now"
+	},
+	"schemaVersion": 39,
+	"version": 1,
+	"graphTooltip": 1,
+	"panels": [
+		{
+			"type": "row",
+			"title": "Resumen",
+			"collapsed": false,
+			"id": 1,
+			"gridPos": {
+				"h": 1,
+				"w": 24,
+				"x": 0,
+				"y": 0
+			},
+			"panels": []
+		},
+		{
+			"type": "stat",
+			"title": "Estado de la API",
+			"description": "1 = Prometheus logra leer /metrics de la API. 0 = la API no responde.",
+			"datasource": {
+				"type": "prometheus",
+				"uid": "prometheus"
+			},
+			"targets": [
+				{
+					"datasource": {
+						"type": "prometheus",
+						"uid": "prometheus"
+					},
+					"expr": "up{job=\"calendario-webapi\"}",
+					"refId": "A"
+				}
+			],
+			"fieldConfig": {
+				"defaults": {
+					"unit": "none",
+					"thresholds": {
+						"mode": "absolute",
+						"steps": [
+							{
+								"color": "red",
+								"value": null
+							},
+							{
+								"color": "green",
+								"value": 1
+							}
+						]
+					},
+					"color": {
+						"mode": "thresholds"
+					},
+					"noValue": "0",
+					"mappings": [
+						{
+							"type": "value",
+							"options": {
+								"0": {
+									"text": "CAÍDA",
+									"color": "red"
+								},
+								"1": {
+									"text": "EN LÍNEA",
+									"color": "green"
+								}
+							}
+						}
+					]
+				},
+				"overrides": []
+			},
+			"options": {
+				"reduceOptions": {
+					"calcs": [
+						"lastNotNull"
+					],
+					"fields": "",
+					"values": false
+				},
+				"colorMode": "background",
+				"graphMode": "area",
+				"textMode": "value",
+				"justifyMode": "center"
+			},
+			"id": 2,
+			"gridPos": {
+				"h": 4,
+				"w": 4,
+				"x": 0,
+				"y": 1
+			}
+		},
+		{
+			"type": "stat",
+			"title": "Peticiones / s",
+			"description": "Peticiones HTTP por segundo que recibe la API.",
+			"datasource": {
+				"type": "prometheus",
+				"uid": "prometheus"
+			},
+			"targets": [
+				{
+					"datasource": {
+						"type": "prometheus",
+						"uid": "prometheus"
+					},
+					"expr": "sum(rate(http_requests_received_total{job=\"calendario-webapi\"}[$__rate_interval]))",
+					"refId": "A"
+				}
+			],
+			"fieldConfig": {
+				"defaults": {
+					"unit": "reqps",
+					"thresholds": {
+						"mode": "absolute",
+						"steps": [
+							{
+								"color": "green",
+								"value": null
+							}
+						]
+					},
+					"color": {
+						"mode": "thresholds"
+					},
+					"noValue": "0",
+					"decimals": 2
+				},
+				"overrides": []
+			},
+			"options": {
+				"reduceOptions": {
+					"calcs": [
+						"lastNotNull"
+					],
+					"fields": "",
+					"values": false
+				},
+				"colorMode": "background",
+				"graphMode": "area",
+				"textMode": "value",
+				"justifyMode": "center"
+			},
+			"id": 3,
+			"gridPos": {
+				"h": 4,
+				"w": 4,
+				"x": 4,
+				"y": 1
+			}
+		},
+		{
+			"type": "stat",
+			"title": "Errores 5xx",
+			"description": "Porcentaje de peticiones que terminaron con error del servidor (5xx).",
+			"datasource": {
+				"type": "prometheus",
+				"uid": "prometheus"
+			},
+			"targets": [
+				{
+					"datasource": {
+						"type": "prometheus",
+						"uid": "prometheus"
+					},
+					"expr": "(sum(rate(http_requests_received_total{job=\"calendario-webapi\",code=~\"5..\"}[$__rate_interval])) or vector(0)) / sum(rate(http_requests_received_total{job=\"calendario-webapi\"}[$__rate_interval])) * 100",
+					"refId": "A"
+				}
+			],
+			"fieldConfig": {
+				"defaults": {
+					"unit": "percent",
+					"thresholds": {
+						"mode": "absolute",
+						"steps": [
+							{
+								"color": "green",
+								"value": null
+							},
+							{
+								"color": "orange",
+								"value": 1
+							},
+							{
+								"color": "red",
+								"value": 5
+							}
+						]
+					},
+					"color": {
+						"mode": "thresholds"
+					},
+					"noValue": "0",
+					"decimals": 2
+				},
+				"overrides": []
+			},
+			"options": {
+				"reduceOptions": {
+					"calcs": [
+						"lastNotNull"
+					],
+					"fields": "",
+					"values": false
+				},
+				"colorMode": "background",
+				"graphMode": "area",
+				"textMode": "value",
+				"justifyMode": "center"
+			},
+			"id": 4,
+			"gridPos": {
+				"h": 4,
+				"w": 4,
+				"x": 8,
+				"y": 1
+			}
+		},
+		{
+			"type": "stat",
+			"title": "Latencia p95",
+			"description": "El 95 % de las peticiones responde en este tiempo o menos.",
+			"datasource": {
+				"type": "prometheus",
+				"uid": "prometheus"
+			},
+			"targets": [
+				{
+					"datasource": {
+						"type": "prometheus",
+						"uid": "prometheus"
+					},
+					"expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job=\"calendario-webapi\"}[$__rate_interval])))",
+					"refId": "A"
+				}
+			],
+			"fieldConfig": {
+				"defaults": {
+					"unit": "s",
+					"thresholds": {
+						"mode": "absolute",
+						"steps": [
+							{
+								"color": "green",
+								"value": null
+							},
+							{
+								"color": "orange",
+								"value": 0.5
+							},
+							{
+								"color": "red",
+								"value": 1
+							}
+						]
+					},
+					"color": {
+						"mode": "thresholds"
+					},
+					"noValue": "0"
+				},
+				"overrides": []
+			},
+			"options": {
+				"reduceOptions": {
+					"calcs": [
+						"lastNotNull"
+					],
+					"fields": "",
+					"values": false
+				},
+				"colorMode": "background",
+				"graphMode": "area",
+				"textMode": "value",
+				"justifyMode": "center"
+			},
+			"id": 5,
+			"gridPos": {
+				"h": 4,
+				"w": 4,
+				"x": 12,
+				"y": 1
+			}
+		},
+		{
+			"type": "stat",
+			"title": "Memoria de la API",
+			"description": "Memoria RAM que usa el proceso .NET.",
+			"datasource": {
+				"type": "prometheus",
+				"uid": "prometheus"
+			},
+			"targets": [
+				{
+					"datasource": {
+						"type": "prometheus",
+						"uid": "prometheus"
+					},
+					"expr": "process_working_set_bytes{job=\"calendario-webapi\"}",
+					"refId": "A"
+				}
+			],
+			"fieldConfig": {
+				"defaults": {
+					"unit": "bytes",
+					"thresholds": {
+						"mode": "absolute",
+						"steps": [
+							{
+								"color": "green",
+								"value": null
+							},
+							{
+								"color": "orange",
+								"value": 805306368
+							}
+						]
+					},
+					"color": {
+						"mode": "thresholds"
+					},
+					"noValue": "0"
+				},
+				"overrides": []
+			},
+			"options": {
+				"reduceOptions": {
+					"calcs": [
+						"lastNotNull"
+					],
+					"fields": "",
+					"values": false
+				},
+				"colorMode": "background",
+				"graphMode": "area",
+				"textMode": "value",
+				"justifyMode": "center"
+			},
+			"id": 6,
+			"gridPos": {
+				"h": 4,
+				"w": 4,
+				"x": 16,
+				"y": 1
+			}
+		},
+		{
+			"type": "stat",
+			"title": "Tiempo activo",
+			"description": "Tiempo desde el último arranque (cada despliegue lo reinicia).",
+			"datasource": {
+				"type": "prometheus",
+				"uid": "prometheus"
+			},
+			"targets": [
+				{
+					"datasource": {
+						"type": "prometheus",
+						"uid": "prometheus"
+					},
+					"expr": "time() - process_start_time_seconds{job=\"calendario-webapi\"}",
+					"refId": "A"
+				}
+			],
+			"fieldConfig": {
+				"defaults": {
+					"unit": "s",
+					"thresholds": {
+						"mode": "absolute",
+						"steps": [
+							{
+								"color": "blue",
+								"value": null
+							}
+						]
+					},
+					"color": {
+						"mode": "thresholds"
+					},
+					"noValue": "0"
+				},
+				"overrides": []
+			},
+			"options": {
+				"reduceOptions": {
+					"calcs": [
+						"lastNotNull"
+					],
+					"fields": "",
+					"values": false
+				},
+				"colorMode": "background",
+				"graphMode": "area",
+				"textMode": "value",
+				"justifyMode": "center"
+			},
+			"id": 7,
+			"gridPos": {
+				"h": 4,
+				"w": 4,
+				"x": 20,
+				"y": 1
+			}
+		},
+		{
+			"type": "row",
+			"title": "Tráfico HTTP",
+			"collapsed": false,
+			"id": 8,
+			"gridPos": {
+				"h": 1,
+				"w": 24,
+				"x": 0,
+				"y": 5
+			},
+			"panels": []
+		},
+		{
+			"type": "timeseries",
+			"title": "Peticiones / s por código de estado",
+			"description": "Peticiones por segundo agrupadas por código HTTP (200, 404, 500...).",
+			"datasource": {
+				"type": "prometheus",
+				"uid": "prometheus"
+			},
+			"targets": [
+				{
+					"datasource": {
+						"type": "prometheus",
+						"uid": "prometheus"
+					},
+					"expr": "sum by (code) (rate(http_requests_received_total{job=\"calendario-webapi\"}[$__rate_interval]))",
+					"refId": "A",
+					"legendFormat": "{{code}}"
+				}
+			],
+			"fieldConfig": {
+				"defaults": {
+					"unit": "reqps",
+					"custom": {
+						"drawStyle": "line",
+						"lineWidth": 2,
+						"fillOpacity": 15,
+						"gradientMode": "opacity",
+						"showPoints": "never",
+						"spanNulls": true,
+						"stacking": {
+							"mode": "normal",
+							"group": "A"
+						}
+					},
+					"color": {
+						"mode": "palette-classic"
+					}
+				},
+				"overrides": []
+			},
+			"options": {
+				"legend": {
+					"displayMode": "table",
+					"placement": "bottom",
+					"calcs": [
+						"mean",
+						"max",
+						"lastNotNull"
+					]
+				},
+				"tooltip": {
+					"mode": "multi",
+					"sort": "desc"
+				}
+			},
+			"id": 9,
+			"gridPos": {
+				"h": 8,
+				"w": 12,
+				"x": 0,
+				"y": 6
+			}
+		},
+		{
+			"type": "timeseries",
+			"title": "Peticiones / s por endpoint",
+			"description": "Peticiones por segundo por ruta de la API.",
+			"datasource": {
+				"type": "prometheus",
+				"uid": "prometheus"
+			},
+			"targets": [
+				{
+					"datasource": {
+						"type": "prometheus",
+						"uid": "prometheus"
+					},
+					"expr": "sum by (method, endpoint) (rate(http_requests_received_total{job=\"calendario-webapi\",endpoint!=\"\"}[$__rate_interval]))",
+					"refId": "A",
+					"legendFormat": "{{method}} {{endpoint}}"
+				}
+			],
+			"fieldConfig": {
+				"defaults": {
+					"unit": "reqps",
+					"custom": {
+						"drawStyle": "line",
+						"lineWidth": 2,
+						"fillOpacity": 15,
+						"gradientMode": "opacity",
+						"showPoints": "never",
+						"spanNulls": true,
+						"stacking": {
+							"mode": "none",
+							"group": "A"
+						}
+					},
+					"color": {
+						"mode": "palette-classic"
+					}
+				},
+				"overrides": []
+			},
+			"options": {
+				"legend": {
+					"displayMode": "table",
+					"placement": "bottom",
+					"calcs": [
+						"mean",
+						"max",
+						"lastNotNull"
+					]
+				},
+				"tooltip": {
+					"mode": "multi",
+					"sort": "desc"
+				}
+			},
+			"id": 10,
+			"gridPos": {
+				"h": 8,
+				"w": 12,
+				"x": 12,
+				"y": 6
+			}
+		},
+		{
+			"type": "timeseries",
+			"title": "Latencia (percentiles)",
+			"description": "p50 = la mitad de las peticiones es más rápida; p99 = solo el 1 % es más lenta.",
+			"datasource": {
+				"type": "prometheus",
+				"uid": "prometheus"
+			},
+			"targets": [
+				{
+					"datasource": {
+						"type": "prometheus",
+						"uid": "prometheus"
+					},
+					"expr": "histogram_quantile(0.50, sum by (le) (rate(http_request_duration_seconds_bucket{job=\"calendario-webapi\"}[$__rate_interval])))",
+					"refId": "A",
+					"legendFormat": "p50"
+				},
+				{
+					"datasource": {
+						"type": "prometheus",
+						"uid": "prometheus"
+					},
+					"expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job=\"calendario-webapi\"}[$__rate_interval])))",
+					"refId": "B",
+					"legendFormat": "p95"
+				},
+				{
+					"datasource": {
+						"type": "prometheus",
+						"uid": "prometheus"
+					},
+					"expr": "histogram_quantile(0.99, sum by (le) (rate(http_request_duration_seconds_bucket{job=\"calendario-webapi\"}[$__rate_interval])))",
+					"refId": "C",
+					"legendFormat": "p99"
+				}
+			],
+			"fieldConfig": {
+				"defaults": {
+					"unit": "s",
+					"custom": {
+						"drawStyle": "line",
+						"lineWidth": 2,
+						"fillOpacity": 15,
+						"gradientMode": "opacity",
+						"showPoints": "never",
+						"spanNulls": true,
+						"stacking": {
+							"mode": "none",
+							"group": "A"
+						}
+					},
+					"color": {
+						"mode": "palette-classic"
+					}
+				},
+				"overrides": []
+			},
+			"options": {
+				"legend": {
+					"displayMode": "table",
+					"placement": "bottom",
+					"calcs": [
+						"mean",
+						"max",
+						"lastNotNull"
+					]
+				},
+				"tooltip": {
+					"mode": "multi",
+					"sort": "desc"
+				}
+			},
+			"id": 11,
+			"gridPos": {
+				"h": 8,
+				"w": 12,
+				"x": 0,
+				"y": 14
+			}
+		},
+		{
+			"type": "timeseries",
+			"title": "Latencia p95 por endpoint",
+			"description": "Qué rutas son las más lentas.",
+			"datasource": {
+				"type": "prometheus",
+				"uid": "prometheus"
+			},
+			"targets": [
+				{
+					"datasource": {
+						"type": "prometheus",
+						"uid": "prometheus"
+					},
+					"expr": "histogram_quantile(0.95, sum by (le, method, endpoint) (rate(http_request_duration_seconds_bucket{job=\"calendario-webapi\",endpoint!=\"\"}[$__rate_interval])))",
+					"refId": "A",
+					"legendFormat": "{{method}} {{endpoint}}"
+				}
+			],
+			"fieldConfig": {
+				"defaults": {
+					"unit": "s",
+					"custom": {
+						"drawStyle": "line",
+						"lineWidth": 2,
+						"fillOpacity": 15,
+						"gradientMode": "opacity",
+						"showPoints": "never",
+						"spanNulls": true,
+						"stacking": {
+							"mode": "none",
+							"group": "A"
+						}
+					},
+					"color": {
+						"mode": "palette-classic"
+					}
+				},
+				"overrides": []
+			},
+			"options": {
+				"legend": {
+					"displayMode": "table",
+					"placement": "bottom",
+					"calcs": [
+						"mean",
+						"max",
+						"lastNotNull"
+					]
+				},
+				"tooltip": {
+					"mode": "multi",
+					"sort": "desc"
+				}
+			},
+			"id": 12,
+			"gridPos": {
+				"h": 8,
+				"w": 12,
+				"x": 12,
+				"y": 14
+			}
+		},
+		{
+			"type": "row",
+			"title": "Base de datos (PostgreSQL vía Npgsql)",
+			"collapsed": false,
+			"id": 13,
+			"gridPos": {
+				"h": 1,
+				"w": 24,
+				"x": 0,
+				"y": 22
+			},
+			"panels": []
+		},
+		{
+			"type": "timeseries",
+			"title": "Duración de consultas SQL",
+			"description": "Tiempo que tardan los comandos SQL que ejecuta la API.",
+			"datasource": {
+				"type": "prometheus",
+				"uid": "prometheus"
+			},
+			"targets": [
+				{
+					"datasource": {
+						"type": "prometheus",
+						"uid": "prometheus"
+					},
+					"expr": "histogram_quantile(0.50, sum by (le) (rate(npgsql_db_client_commands_duration_bucket{job=\"calendario-webapi\"}[$__rate_interval])))",
+					"refId": "A",
+					"legendFormat": "p50"
+				},
+				{
+					"datasource": {
+						"type": "prometheus",
+						"uid": "prometheus"
+					},
+					"expr": "histogram_quantile(0.95, sum by (le) (rate(npgsql_db_client_commands_duration_bucket{job=\"calendario-webapi\"}[$__rate_interval])))",
+					"refId": "B",
+					"legendFormat": "p95"
+				}
+			],
+			"fieldConfig": {
+				"defaults": {
+					"unit": "s",
+					"custom": {
+						"drawStyle": "line",
+						"lineWidth": 2,
+						"fillOpacity": 15,
+						"gradientMode": "opacity",
+						"showPoints": "never",
+						"spanNulls": true,
+						"stacking": {
+							"mode": "none",
+							"group": "A"
+						}
+					},
+					"color": {
+						"mode": "palette-classic"
+					}
+				},
+				"overrides": []
+			},
+			"options": {
+				"legend": {
+					"displayMode": "table",
+					"placement": "bottom",
+					"calcs": [
+						"mean",
+						"max",
+						"lastNotNull"
+					]
+				},
+				"tooltip": {
+					"mode": "multi",
+					"sort": "desc"
+				}
+			},
+			"id": 14,
+			"gridPos": {
+				"h": 8,
+				"w": 12,
+				"x": 0,
+				"y": 23
+			}
+		},
+		{
+			"type": "timeseries",
+			"title": "Conexiones a la base de datos",
+			"description": "Conexiones del pool de Npgsql (idle / used) y comandos en curso.",
+			"datasource": {
+				"type": "prometheus",
+				"uid": "prometheus"
+			},
+			"targets": [
+				{
+					"datasource": {
+						"type": "prometheus",
+						"uid": "prometheus"
+					},
+					"expr": "sum by (state) (npgsql_db_client_connections_usage{job=\"calendario-webapi\"})",
+					"refId": "A",
+					"legendFormat": "{{state}}"
+				},
+				{
+					"datasource": {
+						"type": "prometheus",
+						"uid": "prometheus"
+					},
+					"expr": "sum(npgsql_db_client_commands_executing{job=\"calendario-webapi\"})",
+					"refId": "B",
+					"legendFormat": "comandos en ejecución"
+				}
+			],
+			"fieldConfig": {
+				"defaults": {
+					"unit": "short",
+					"custom": {
+						"drawStyle": "line",
+						"lineWidth": 2,
+						"fillOpacity": 15,
+						"gradientMode": "opacity",
+						"showPoints": "never",
+						"spanNulls": true,
+						"stacking": {
+							"mode": "none",
+							"group": "A"
+						}
+					},
+					"color": {
+						"mode": "palette-classic"
+					}
+				},
+				"overrides": []
+			},
+			"options": {
+				"legend": {
+					"displayMode": "table",
+					"placement": "bottom",
+					"calcs": [
+						"mean",
+						"max",
+						"lastNotNull"
+					]
+				},
+				"tooltip": {
+					"mode": "multi",
+					"sort": "desc"
+				}
+			},
+			"id": 15,
+			"gridPos": {
+				"h": 8,
+				"w": 12,
+				"x": 12,
+				"y": 23
+			}
+		},
+		{
+			"type": "row",
+			"title": "Mensajería (RabbitMQ)",
+			"collapsed": false,
+			"id": 16,
+			"gridPos": {
+				"h": 1,
+				"w": 24,
+				"x": 0,
+				"y": 31
+			},
+			"panels": []
+		},
+		{
+			"type": "stat",
+			"title": "Conexiones",
+			"description": "Conexiones abiertas a RabbitMQ.",
+			"datasource": {
+				"type": "prometheus",
+				"uid": "prometheus"
+			},
+			"targets": [
+				{
+					"datasource": {
+						"type": "prometheus",
+						"uid": "prometheus"
+					},
+					"expr": "sum(rabbitmq_connections{job=\"rabbitmq\"})",
+					"refId": "A"
+				}
+			],
+			"fieldConfig": {
+				"defaults": {
+					"unit": "short",
+					"thresholds": {
+						"mode": "absolute",
+						"steps": [
+							{
+								"color": "blue",
+								"value": null
+							}
+						]
+					},
+					"color": {
+						"mode": "thresholds"
+					},
+					"noValue": "0"
+				},
+				"overrides": []
+			},
+			"options": {
+				"reduceOptions": {
+					"calcs": [
+						"lastNotNull"
+					],
+					"fields": "",
+					"values": false
+				},
+				"colorMode": "background",
+				"graphMode": "area",
+				"textMode": "value",
+				"justifyMode": "center"
+			},
+			"id": 17,
+			"gridPos": {
+				"h": 4,
+				"w": 6,
+				"x": 0,
+				"y": 32
+			}
+		},
+		{
+			"type": "stat",
+			"title": "Consumidores",
+			"description": "Consumidores activos (la API escucha PlanAlimenticioCreado).",
+			"datasource": {
+				"type": "prometheus",
+				"uid": "prometheus"
+			},
+			"targets": [
+				{
+					"datasource": {
+						"type": "prometheus",
+						"uid": "prometheus"
+					},
+					"expr": "sum(rabbitmq_consumers{job=\"rabbitmq\"})",
+					"refId": "A"
+				}
+			],
+			"fieldConfig": {
+				"defaults": {
+					"unit": "short",
+					"thresholds": {
+						"mode": "absolute",
+						"steps": [
+							{
+								"color": "red",
+								"value": null
+							},
+							{
+								"color": "green",
+								"value": 1
+							}
+						]
+					},
+					"color": {
+						"mode": "thresholds"
+					},
+					"noValue": "0"
+				},
+				"overrides": []
+			},
+			"options": {
+				"reduceOptions": {
+					"calcs": [
+						"lastNotNull"
+					],
+					"fields": "",
+					"values": false
+				},
+				"colorMode": "background",
+				"graphMode": "area",
+				"textMode": "value",
+				"justifyMode": "center"
+			},
+			"id": 18,
+			"gridPos": {
+				"h": 4,
+				"w": 6,
+				"x": 6,
+				"y": 32
+			}
+		},
+		{
+			"type": "stat",
+			"title": "Colas",
+			"description": "Cantidad de colas declaradas.",
+			"datasource": {
+				"type": "prometheus",
+				"uid": "prometheus"
+			},
+			"targets": [
+				{
+					"datasource": {
+						"type": "prometheus",
+						"uid": "prometheus"
+					},
+					"expr": "sum(rabbitmq_queues{job=\"rabbitmq\"})",
+					"refId": "A"
+				}
+			],
+			"fieldConfig": {
+				"defaults": {
+					"unit": "short",
+					"thresholds": {
+						"mode": "absolute",
+						"steps": [
+							{
+								"color": "blue",
+								"value": null
+							}
+						]
+					},
+					"color": {
+						"mode": "thresholds"
+					},
+					"noValue": "0"
+				},
+				"overrides": []
+			},
+			"options": {
+				"reduceOptions": {
+					"calcs": [
+						"lastNotNull"
+					],
+					"fields": "",
+					"values": false
+				},
+				"colorMode": "background",
+				"graphMode": "area",
+				"textMode": "value",
+				"justifyMode": "center"
+			},
+			"id": 19,
+			"gridPos": {
+				"h": 4,
+				"w": 6,
+				"x": 12,
+				"y": 32
+			}
+		},
+		{
+			"type": "stat",
+			"title": "Mensajes sin procesar",
+			"description": "Mensajes esperando en cola. Si crece sin parar, el consumidor no da abasto o está caído.",
+			"datasource": {
+				"type": "prometheus",
+				"uid": "prometheus"
+			},
+			"targets": [
+				{
+					"datasource": {
+						"type": "prometheus",
+						"uid": "prometheus"
+					},
+					"expr": "sum(rabbitmq_queue_messages_ready{job=\"rabbitmq\"})",
+					"refId": "A"
+				}
+			],
+			"fieldConfig": {
+				"defaults": {
+					"unit": "short",
+					"thresholds": {
+						"mode": "absolute",
+						"steps": [
+							{
+								"color": "green",
+								"value": null
+							},
+							{
+								"color": "orange",
+								"value": 100
+							},
+							{
+								"color": "red",
+								"value": 1000
+							}
+						]
+					},
+					"color": {
+						"mode": "thresholds"
+					},
+					"noValue": "0"
+				},
+				"overrides": []
+			},
+			"options": {
+				"reduceOptions": {
+					"calcs": [
+						"lastNotNull"
+					],
+					"fields": "",
+					"values": false
+				},
+				"colorMode": "background",
+				"graphMode": "area",
+				"textMode": "value",
+				"justifyMode": "center"
+			},
+			"id": 20,
+			"gridPos": {
+				"h": 4,
+				"w": 6,
+				"x": 18,
+				"y": 32
+			}
+		},
+		{
+			"type": "timeseries",
+			"title": "Mensajes en colas",
+			"description": "Mensajes listos para entregar vs. entregados pero aún no confirmados.",
+			"datasource": {
+				"type": "prometheus",
+				"uid": "prometheus"
+			},
+			"targets": [
+				{
+					"datasource": {
+						"type": "prometheus",
+						"uid": "prometheus"
+					},
+					"expr": "sum(rabbitmq_queue_messages_ready{job=\"rabbitmq\"})",
+					"refId": "A",
+					"legendFormat": "listos (en espera)"
+				},
+				{
+					"datasource": {
+						"type": "prometheus",
+						"uid": "prometheus"
+					},
+					"expr": "sum(rabbitmq_queue_messages_unacked{job=\"rabbitmq\"})",
+					"refId": "B",
+					"legendFormat": "en proceso (sin ack)"
+				}
+			],
+			"fieldConfig": {
+				"defaults": {
+					"unit": "short",
+					"custom": {
+						"drawStyle": "line",
+						"lineWidth": 2,
+						"fillOpacity": 15,
+						"gradientMode": "opacity",
+						"showPoints": "never",
+						"spanNulls": true,
+						"stacking": {
+							"mode": "none",
+							"group": "A"
+						}
+					},
+					"color": {
+						"mode": "palette-classic"
+					}
+				},
+				"overrides": []
+			},
+			"options": {
+				"legend": {
+					"displayMode": "table",
+					"placement": "bottom",
+					"calcs": [
+						"mean",
+						"max",
+						"lastNotNull"
+					]
+				},
+				"tooltip": {
+					"mode": "multi",
+					"sort": "desc"
+				}
+			},
+			"id": 21,
+			"gridPos": {
+				"h": 7,
+				"w": 12,
+				"x": 0,
+				"y": 36
+			}
+		},
+		{
+			"type": "timeseries",
+			"title": "Mensajes publicados / s",
+			"description": "Ritmo de publicación de mensajes en RabbitMQ.",
+			"datasource": {
+				"type": "prometheus",
+				"uid": "prometheus"
+			},
+			"targets": [
+				{
+					"datasource": {
+						"type": "prometheus",
+						"uid": "prometheus"
+					},
+					"expr": "sum(rate(rabbitmq_queue_messages_published_total{job=\"rabbitmq\"}[$__rate_interval]))",
+					"refId": "A",
+					"legendFormat": "publicados/s"
+				}
+			],
+			"fieldConfig": {
+				"defaults": {
+					"unit": "short",
+					"custom": {
+						"drawStyle": "line",
+						"lineWidth": 2,
+						"fillOpacity": 15,
+						"gradientMode": "opacity",
+						"showPoints": "never",
+						"spanNulls": true,
+						"stacking": {
+							"mode": "none",
+							"group": "A"
+						}
+					},
+					"color": {
+						"mode": "palette-classic"
+					}
+				},
+				"overrides": []
+			},
+			"options": {
+				"legend": {
+					"displayMode": "table",
+					"placement": "bottom",
+					"calcs": [
+						"mean",
+						"max",
+						"lastNotNull"
+					]
+				},
+				"tooltip": {
+					"mode": "multi",
+					"sort": "desc"
+				}
+			},
+			"id": 22,
+			"gridPos": {
+				"h": 7,
+				"w": 12,
+				"x": 12,
+				"y": 36
+			}
+		},
+		{
+			"type": "row",
+			"title": "Runtime .NET",
+			"collapsed": false,
+			"id": 23,
+			"gridPos": {
+				"h": 1,
+				"w": 24,
+				"x": 0,
+				"y": 43
+			},
+			"panels": []
+		},
+		{
+			"type": "timeseries",
+			"title": "Memoria del proceso",
+			"description": "Memoria total del proceso y tamaño del heap administrado.",
+			"datasource": {
+				"type": "prometheus",
+				"uid": "prometheus"
+			},
+			"targets": [
+				{
+					"datasource": {
+						"type": "prometheus",
+						"uid": "prometheus"
+					},
+					"expr": "process_working_set_bytes{job=\"calendario-webapi\"}",
+					"refId": "A",
+					"legendFormat": "working set"
+				},
+				{
+					"datasource": {
+						"type": "prometheus",
+						"uid": "prometheus"
+					},
+					"expr": "system_runtime_gc_heap_size{job=\"calendario-webapi\"}",
+					"refId": "B",
+					"legendFormat": "GC heap"
+				}
+			],
+			"fieldConfig": {
+				"defaults": {
+					"unit": "bytes",
+					"custom": {
+						"drawStyle": "line",
+						"lineWidth": 2,
+						"fillOpacity": 15,
+						"gradientMode": "opacity",
+						"showPoints": "never",
+						"spanNulls": true,
+						"stacking": {
+							"mode": "none",
+							"group": "A"
+						}
+					},
+					"color": {
+						"mode": "palette-classic"
+					}
+				},
+				"overrides": []
+			},
+			"options": {
+				"legend": {
+					"displayMode": "table",
+					"placement": "bottom",
+					"calcs": [
+						"mean",
+						"max",
+						"lastNotNull"
+					]
+				},
+				"tooltip": {
+					"mode": "multi",
+					"sort": "desc"
+				}
+			},
+			"id": 24,
+			"gridPos": {
+				"h": 7,
+				"w": 8,
+				"x": 0,
+				"y": 44
+			}
+		},
+		{
+			"type": "timeseries",
+			"title": "CPU de la API",
+			"description": "Porcentaje de un núcleo de CPU usado por la API.",
+			"datasource": {
+				"type": "prometheus",
+				"uid": "prometheus"
+			},
+			"targets": [
+				{
+					"datasource": {
+						"type": "prometheus",
+						"uid": "prometheus"
+					},
+					"expr": "rate(process_cpu_seconds_total{job=\"calendario-webapi\"}[$__rate_interval]) * 100",
+					"refId": "A",
+					"legendFormat": "CPU %"
+				}
+			],
+			"fieldConfig": {
+				"defaults": {
+					"unit": "percent",
+					"custom": {
+						"drawStyle": "line",
+						"lineWidth": 2,
+						"fillOpacity": 15,
+						"gradientMode": "opacity",
+						"showPoints": "never",
+						"spanNulls": true,
+						"stacking": {
+							"mode": "none",
+							"group": "A"
+						}
+					},
+					"color": {
+						"mode": "palette-classic"
+					}
+				},
+				"overrides": []
+			},
+			"options": {
+				"legend": {
+					"displayMode": "table",
+					"placement": "bottom",
+					"calcs": [
+						"mean",
+						"max",
+						"lastNotNull"
+					]
+				},
+				"tooltip": {
+					"mode": "multi",
+					"sort": "desc"
+				}
+			},
+			"id": 25,
+			"gridPos": {
+				"h": 7,
+				"w": 8,
+				"x": 8,
+				"y": 44
+			}
+		},
+		{
+			"type": "timeseries",
+			"title": "Excepciones y Garbage Collector",
+			"description": "Excepciones lanzadas (aunque se capturen) y recolecciones gen2 (costosas).",
+			"datasource": {
+				"type": "prometheus",
+				"uid": "prometheus"
+			},
+			"targets": [
+				{
+					"datasource": {
+						"type": "prometheus",
+						"uid": "prometheus"
+					},
+					"expr": "rate(system_runtime_exception_count_total{job=\"calendario-webapi\"}[$__rate_interval])",
+					"refId": "A",
+					"legendFormat": "excepciones/s"
+				},
+				{
+					"datasource": {
+						"type": "prometheus",
+						"uid": "prometheus"
+					},
+					"expr": "rate(system_runtime_gen_2_gc_count_total{job=\"calendario-webapi\"}[$__rate_interval])",
+					"refId": "B",
+					"legendFormat": "GC gen2/s"
+				}
+			],
+			"fieldConfig": {
+				"defaults": {
+					"unit": "short",
+					"custom": {
+						"drawStyle": "line",
+						"lineWidth": 2,
+						"fillOpacity": 15,
+						"gradientMode": "opacity",
+						"showPoints": "never",
+						"spanNulls": true,
+						"stacking": {
+							"mode": "none",
+							"group": "A"
+						}
+					},
+					"color": {
+						"mode": "palette-classic"
+					}
+				},
+				"overrides": []
+			},
+			"options": {
+				"legend": {
+					"displayMode": "table",
+					"placement": "bottom",
+					"calcs": [
+						"mean",
+						"max",
+						"lastNotNull"
+					]
+				},
+				"tooltip": {
+					"mode": "multi",
+					"sort": "desc"
+				}
+			},
+			"id": 26,
+			"gridPos": {
+				"h": 7,
+				"w": 8,
+				"x": 16,
+				"y": 44
+			}
+		},
+		{
+			"type": "row",
+			"title": "Logs de la API (Loki)",
+			"collapsed": false,
+			"id": 27,
+			"gridPos": {
+				"h": 1,
+				"w": 24,
+				"x": 0,
+				"y": 51
+			},
+			"panels": []
+		},
+		{
+			"type": "timeseries",
+			"title": "Volumen de logs por nivel",
+			"description": "Cantidad de líneas de log por nivel.",
+			"datasource": {
+				"type": "loki",
+				"uid": "loki"
+			},
+			"targets": [
+				{
+					"datasource": {
+						"type": "loki",
+						"uid": "loki"
+					},
+					"expr": "sum by (level) (count_over_time({service=\"calendario-webapi\"}[$__interval]))",
+					"refId": "A",
+					"legendFormat": "{{level}}"
+				}
+			],
+			"fieldConfig": {
+				"defaults": {
+					"unit": "short",
+					"custom": {
+						"drawStyle": "bars",
+						"lineWidth": 2,
+						"fillOpacity": 80,
+						"gradientMode": "opacity",
+						"showPoints": "never",
+						"spanNulls": true,
+						"stacking": {
+							"mode": "normal",
+							"group": "A"
+						}
+					},
+					"color": {
+						"mode": "palette-classic"
+					}
+				},
+				"overrides": [
+					{
+						"matcher": {
+							"id": "byName",
+							"options": "Information"
+						},
+						"properties": [
+							{
+								"id": "color",
+								"value": {
+									"mode": "fixed",
+									"fixedColor": "green"
+								}
+							}
+						]
+					},
+					{
+						"matcher": {
+							"id": "byName",
+							"options": "Warning"
+						},
+						"properties": [
+							{
+								"id": "color",
+								"value": {
+									"mode": "fixed",
+									"fixedColor": "orange"
+								}
+							}
+						]
+					},
+					{
+						"matcher": {
+							"id": "byName",
+							"options": "Error"
+						},
+						"properties": [
+							{
+								"id": "color",
+								"value": {
+									"mode": "fixed",
+									"fixedColor": "red"
+								}
+							}
+						]
+					},
+					{
+						"matcher": {
+							"id": "byName",
+							"options": "Fatal"
+						},
+						"properties": [
+							{
+								"id": "color",
+								"value": {
+									"mode": "fixed",
+									"fixedColor": "dark-red"
+								}
+							}
+						]
+					}
+				]
+			},
+			"options": {
+				"legend": {
+					"displayMode": "table",
+					"placement": "bottom",
+					"calcs": [
+						"mean",
+						"max",
+						"lastNotNull"
+					]
+				},
+				"tooltip": {
+					"mode": "multi",
+					"sort": "desc"
+				}
+			},
+			"id": 28,
+			"gridPos": {
+				"h": 6,
+				"w": 24,
+				"x": 0,
+				"y": 52
+			}
+		},
+		{
+			"type": "logs",
+			"title": "Errores y advertencias",
+			"description": "Solo logs de nivel Warning, Error o Fatal.",
+			"datasource": {
+				"type": "loki",
+				"uid": "loki"
+			},
+			"targets": [
+				{
+					"datasource": {
+						"type": "loki",
+						"uid": "loki"
+					},
+					"expr": "{service=\"calendario-webapi\", level=~\"Warning|Error|Fatal\"}",
+					"refId": "A"
+				}
+			],
+			"options": {
+				"showTime": true,
+				"wrapLogMessage": true,
+				"prettifyLogMessage": false,
+				"enableLogDetails": true,
+				"sortOrder": "Descending",
+				"dedupStrategy": "none"
+			},
+			"id": 29,
+			"gridPos": {
+				"h": 12,
+				"w": 12,
+				"x": 0,
+				"y": 58
+			}
+		},
+		{
+			"type": "logs",
+			"title": "Todos los logs de la API",
+			"description": "Logs JSON (CLEF) de la API. Expandir una línea muestra todos sus campos.",
+			"datasource": {
+				"type": "loki",
+				"uid": "loki"
+			},
+			"targets": [
+				{
+					"datasource": {
+						"type": "loki",
+						"uid": "loki"
+					},
+					"expr": "{service=\"calendario-webapi\", level=~\"$level\"}",
+					"refId": "A"
+				}
+			],
+			"options": {
+				"showTime": true,
+				"wrapLogMessage": true,
+				"prettifyLogMessage": false,
+				"enableLogDetails": true,
+				"sortOrder": "Descending",
+				"dedupStrategy": "none"
+			},
+			"id": 30,
+			"gridPos": {
+				"h": 12,
+				"w": 12,
+				"x": 12,
+				"y": 58
+			}
+		}
+	],
+	"templating": {
+		"list": [
+			{
+				"type": "custom",
+				"name": "level",
+				"label": "Nivel de log",
+				"query": "Information,Warning,Error,Fatal",
+				"multi": true,
+				"includeAll": true,
+				"allValue": ".*",
+				"current": {
+					"text": [
+						"All"
+					],
+					"value": [
+						"$__all"
+					]
+				},
+				"options": [
+					{
+						"text": "All",
+						"value": "$__all",
+						"selected": true
+					},
+					{
+						"text": "Information",
+						"value": "Information",
+						"selected": false
+					},
+					{
+						"text": "Warning",
+						"value": "Warning",
+						"selected": false
+					},
+					{
+						"text": "Error",
+						"value": "Error",
+						"selected": false
+					},
+					{
+						"text": "Fatal",
+						"value": "Fatal",
+						"selected": false
+					}
+				]
+			}
+		]
+	},
+	"annotations": {
+		"list": [
+			{
+				"builtIn": 1,
+				"datasource": {
+					"type": "grafana",
+					"uid": "-- Grafana --"
+				},
+				"enable": true,
+				"hide": true,
+				"iconColor": "rgba(0, 211, 255, 1)",
+				"name": "Annotations & Alerts",
+				"type": "dashboard"
+			},
+			{
+				"datasource": {
+					"type": "loki",
+					"uid": "loki"
+				},
+				"enable": true,
+				"iconColor": "#5794F2",
+				"name": "Despliegues / reinicios",
+				"expr": "{service=\"calendario-webapi\"} |= \"Base de datos migrada correctamente\"",
+				"target": {
+					"expr": "{service=\"calendario-webapi\"} |= \"Base de datos migrada correctamente\"",
+					"refId": "Anno"
+				},
+				"titleFormat": "Despliegue / reinicio de la API"
+			}
+		]
+	},
+	"links": [
+		{
+			"title": "Dashboards NutriCenter",
+			"type": "dashboards",
+			"tags": [
+				"nutricenter"
+			],
+			"asDropdown": true
+		}
+	]
+}

@@ -1,0 +1,404 @@
+{
+	"uid": "logs",
+	"title": "Logs de contenedores",
+	"description": "Búsqueda centralizada de logs de todos los contenedores (Grafana Alloy → Loki).",
+	"tags": [
+		"nutricenter",
+		"calendario-entregas"
+	],
+	"timezone": "browser",
+	"editable": true,
+	"refresh": "30s",
+	"time": {
+		"from": "now-1h",
+		"to": "now"
+	},
+	"schemaVersion": 39,
+	"version": 1,
+	"graphTooltip": 1,
+	"panels": [
+		{
+			"type": "timeseries",
+			"title": "Volumen de logs por servicio",
+			"description": "Líneas de log por servicio en el tiempo.",
+			"datasource": {
+				"type": "loki",
+				"uid": "loki"
+			},
+			"targets": [
+				{
+					"datasource": {
+						"type": "loki",
+						"uid": "loki"
+					},
+					"expr": "sum by (service) (count_over_time({service=~\"$service\", level=~\"$level\"} |~ \"(?i)$buscar\" [$__interval]))",
+					"refId": "A",
+					"legendFormat": "{{service}}"
+				}
+			],
+			"fieldConfig": {
+				"defaults": {
+					"unit": "short",
+					"custom": {
+						"drawStyle": "bars",
+						"lineWidth": 2,
+						"fillOpacity": 80,
+						"gradientMode": "opacity",
+						"showPoints": "never",
+						"spanNulls": true,
+						"stacking": {
+							"mode": "normal",
+							"group": "A"
+						}
+					},
+					"color": {
+						"mode": "palette-classic"
+					}
+				},
+				"overrides": []
+			},
+			"options": {
+				"legend": {
+					"displayMode": "table",
+					"placement": "bottom",
+					"calcs": [
+						"mean",
+						"max",
+						"lastNotNull"
+					]
+				},
+				"tooltip": {
+					"mode": "multi",
+					"sort": "desc"
+				}
+			},
+			"id": 1,
+			"gridPos": {
+				"h": 7,
+				"w": 12,
+				"x": 0,
+				"y": 0
+			}
+		},
+		{
+			"type": "timeseries",
+			"title": "Volumen de logs por nivel (API)",
+			"description": "Solo la API tiene nivel (sus logs son JSON).",
+			"datasource": {
+				"type": "loki",
+				"uid": "loki"
+			},
+			"targets": [
+				{
+					"datasource": {
+						"type": "loki",
+						"uid": "loki"
+					},
+					"expr": "sum by (level) (count_over_time({service=\"calendario-webapi\"}[$__interval]))",
+					"refId": "A",
+					"legendFormat": "{{level}}"
+				}
+			],
+			"fieldConfig": {
+				"defaults": {
+					"unit": "short",
+					"custom": {
+						"drawStyle": "bars",
+						"lineWidth": 2,
+						"fillOpacity": 80,
+						"gradientMode": "opacity",
+						"showPoints": "never",
+						"spanNulls": true,
+						"stacking": {
+							"mode": "normal",
+							"group": "A"
+						}
+					},
+					"color": {
+						"mode": "palette-classic"
+					}
+				},
+				"overrides": [
+					{
+						"matcher": {
+							"id": "byName",
+							"options": "Information"
+						},
+						"properties": [
+							{
+								"id": "color",
+								"value": {
+									"mode": "fixed",
+									"fixedColor": "green"
+								}
+							}
+						]
+					},
+					{
+						"matcher": {
+							"id": "byName",
+							"options": "Warning"
+						},
+						"properties": [
+							{
+								"id": "color",
+								"value": {
+									"mode": "fixed",
+									"fixedColor": "orange"
+								}
+							}
+						]
+					},
+					{
+						"matcher": {
+							"id": "byName",
+							"options": "Error"
+						},
+						"properties": [
+							{
+								"id": "color",
+								"value": {
+									"mode": "fixed",
+									"fixedColor": "red"
+								}
+							}
+						]
+					},
+					{
+						"matcher": {
+							"id": "byName",
+							"options": "Fatal"
+						},
+						"properties": [
+							{
+								"id": "color",
+								"value": {
+									"mode": "fixed",
+									"fixedColor": "dark-red"
+								}
+							}
+						]
+					}
+				]
+			},
+			"options": {
+				"legend": {
+					"displayMode": "table",
+					"placement": "bottom",
+					"calcs": [
+						"mean",
+						"max",
+						"lastNotNull"
+					]
+				},
+				"tooltip": {
+					"mode": "multi",
+					"sort": "desc"
+				}
+			},
+			"id": 2,
+			"gridPos": {
+				"h": 7,
+				"w": 12,
+				"x": 12,
+				"y": 0
+			}
+		},
+		{
+			"type": "logs",
+			"title": "Logs",
+			"description": "Logs de los contenedores seleccionados. Usa 'Buscar' para filtrar por texto (sin distinguir mayúsculas).",
+			"datasource": {
+				"type": "loki",
+				"uid": "loki"
+			},
+			"targets": [
+				{
+					"datasource": {
+						"type": "loki",
+						"uid": "loki"
+					},
+					"expr": "{service=~\"$service\", level=~\"$level\"} |~ \"(?i)$buscar\"",
+					"refId": "A"
+				}
+			],
+			"options": {
+				"showTime": true,
+				"wrapLogMessage": true,
+				"prettifyLogMessage": false,
+				"enableLogDetails": true,
+				"sortOrder": "Descending",
+				"dedupStrategy": "none"
+			},
+			"id": 3,
+			"gridPos": {
+				"h": 16,
+				"w": 24,
+				"x": 0,
+				"y": 7
+			}
+		},
+		{
+			"type": "logs",
+			"title": "Posibles errores (todos los servicios)",
+			"description": "Líneas que contienen error / exception / fatal / fail en cualquier contenedor.",
+			"datasource": {
+				"type": "loki",
+				"uid": "loki"
+			},
+			"targets": [
+				{
+					"datasource": {
+						"type": "loki",
+						"uid": "loki"
+					},
+					"expr": "{service=~\"$service\"} |~ \"(?i)(error|exception|fatal|fail)\"",
+					"refId": "A"
+				}
+			],
+			"options": {
+				"showTime": true,
+				"wrapLogMessage": true,
+				"prettifyLogMessage": false,
+				"enableLogDetails": true,
+				"sortOrder": "Descending",
+				"dedupStrategy": "none"
+			},
+			"id": 4,
+			"gridPos": {
+				"h": 10,
+				"w": 24,
+				"x": 0,
+				"y": 23
+			}
+		}
+	],
+	"templating": {
+		"list": [
+			{
+				"type": "query",
+				"name": "service",
+				"label": "Servicio",
+				"datasource": {
+					"type": "loki",
+					"uid": "loki"
+				},
+				"query": {
+					"label": "service",
+					"stream": "",
+					"type": 1,
+					"refId": "LokiVariableQueryEditor-VariableQuery"
+				},
+				"definition": "label_values(service)",
+				"refresh": 2,
+				"multi": true,
+				"includeAll": true,
+				"allValue": ".+",
+				"current": {
+					"text": [
+						"All"
+					],
+					"value": [
+						"$__all"
+					]
+				},
+				"sort": 1
+			},
+			{
+				"type": "custom",
+				"name": "level",
+				"label": "Nivel (solo API)",
+				"query": "Information,Warning,Error,Fatal",
+				"multi": true,
+				"includeAll": true,
+				"allValue": ".*",
+				"current": {
+					"text": [
+						"All"
+					],
+					"value": [
+						"$__all"
+					]
+				},
+				"options": [
+					{
+						"text": "All",
+						"value": "$__all",
+						"selected": true
+					},
+					{
+						"text": "Information",
+						"value": "Information",
+						"selected": false
+					},
+					{
+						"text": "Warning",
+						"value": "Warning",
+						"selected": false
+					},
+					{
+						"text": "Error",
+						"value": "Error",
+						"selected": false
+					},
+					{
+						"text": "Fatal",
+						"value": "Fatal",
+						"selected": false
+					}
+				]
+			},
+			{
+				"type": "textbox",
+				"name": "buscar",
+				"label": "Buscar",
+				"query": "",
+				"current": {
+					"text": "",
+					"value": ""
+				}
+			}
+		]
+	},
+	"annotations": {
+		"list": [
+			{
+				"builtIn": 1,
+				"datasource": {
+					"type": "grafana",
+					"uid": "-- Grafana --"
+				},
+				"enable": true,
+				"hide": true,
+				"iconColor": "rgba(0, 211, 255, 1)",
+				"name": "Annotations & Alerts",
+				"type": "dashboard"
+			},
+			{
+				"datasource": {
+					"type": "loki",
+					"uid": "loki"
+				},
+				"enable": true,
+				"iconColor": "#5794F2",
+				"name": "Despliegues / reinicios",
+				"expr": "{service=\"calendario-webapi\"} |= \"Base de datos migrada correctamente\"",
+				"target": {
+					"expr": "{service=\"calendario-webapi\"} |= \"Base de datos migrada correctamente\"",
+					"refId": "Anno"
+				},
+				"titleFormat": "Despliegue / reinicio de la API"
+			}
+		]
+	},
+	"links": [
+		{
+			"title": "Dashboards NutriCenter",
+			"type": "dashboards",
+			"tags": [
+				"nutricenter"
+			],
+			"asDropdown": true
+		}
+	]
+}
