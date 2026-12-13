@@ -2,6 +2,7 @@
 # Configuración inicial del servidor (se ejecuta UNA sola vez como root):
 #   curl -fsSL https://raw.githubusercontent.com/ramirezcleandro/calendar-microservice/main/deploy/setup-server.sh | bash
 # Instala Docker, clona el repositorio, genera el .env y abre los puertos.
+# Es idempotente: se puede volver a ejecutar sin romper nada.
 set -euo pipefail
 
 APP_DIR=/opt/calendar-service
@@ -45,13 +46,18 @@ EOF
 fi
 
 if [ "$IS_WSL" = false ]; then
-	echo "==> Firewall: SSH y puerto de la API"
+	echo "==> Firewall: SSH, API (7020) y Grafana (3000)"
 	ufw allow OpenSSH > /dev/null
 	ufw allow 7020/tcp > /dev/null
+	ufw allow 3000/tcp > /dev/null
 	ufw --force enable > /dev/null
 fi
 
 echo "==> Primer despliegue"
 bash "$APP_DIR/deploy/deploy.sh" latest
 
-echo "Servidor listo: http://localhost:7020/swagger"
+echo
+echo "Servidor listo:"
+echo "  API:     http://<IP>:7020/swagger"
+echo "  Grafana: http://<IP>:3000  (usuario: admin)"
+echo "  Contraseña de Grafana: grep GRAFANA_ADMIN_PASSWORD $ENV_FILE"

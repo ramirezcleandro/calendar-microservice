@@ -1,12 +1,26 @@
 # Stack autónomo para el servidor de despliegue (DigitalOcean).
 # Incluye su propia base de datos y RabbitMQ para no depender de la
-# infraestructura compartida del curso.
+# infraestructura compartida del curso, y el stack de monitoreo
+# (Grafana + Prometheus + Loki + Alloy + node-exporter + cAdvisor).
+#
+# Solo se publican a internet la API (7020) y Grafana (3000). El resto se
+# comunica únicamente dentro de la red Docker.
+
+# Rotación de logs de Docker: máx. 3 archivos de 10 MB por contenedor,
+# para que los logs nunca llenen el disco del droplet.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
 
   calendario-postgres:
     image: postgres:16
     container_name: calendario-postgres
     restart: always
+    logging: *default-logging
     environment:
       POSTGRES_DB: calendario_db
       POSTGRES_USER: postgres
@@ -23,6 +37,7 @@ services:
     image: rabbitmq:3-management
     container_name: calendario-rabbitmq
     restart: always
+    logging: *default-logging
     environment:
       RABBITMQ_DEFAULT_USER: admin
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
@@ -36,6 +51,7 @@ services:
     image: ${DOCKERHUB_USER}/calendario-webapi:${IMAGE_TAG:-latest}
     container_name: calendario-webapi
     restart: unless-stopped
+    logging: *default-logging
     ports:
       - "7020:7020"
     depends_on:
@@ -45,6 +61,7 @@ services:
         condition: service_healthy
     environment:
       ASPNETCORE_ENVIRONMENT: Development
+      LOG_FORMAT: json # logs estructurados (CLEF) para Alloy → Loki
       ConnectionStrings__CalendarioDatabase: "Host=calendario-postgres;Port=5432;Database=calendario_db;Username=postgres;Password=${POSTGRES_PASSWORD};"
       Jwt__Key: ${JWT_KEY}
       Jwt__Issuer: "api_security"
@@ -61,5 +78,113 @@ services:
       Consul__ServicePort: "7020"
       Consul__HealthCheckEndpoint: "/health"
 
+  # ───────────────────────────── Monitoreo ─────────────────────────────
+
+  # Interfaz web: dashboards de métricas y logs. Único servicio de monitoreo
+  # expuesto a internet, protegido con usuario y contraseña.
+  grafana:
+    image: grafana/grafana:12.0.2
+    container_name: grafana
+    restart: unless-stopped
+    logging: *default-logging
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+      - loki
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Falta GRAFANA_ADMIN_PASSWORD en deploy/.env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/calendario-api.json
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+
+  # Base de datos de métricas: scrapea a los servicios cada 15 s (15 días de retención)
+  prometheus:
+    image: prom/prometheus:v3.4.2
+    container_name: prometheus
+    restart: unless-stopped
+    logging: *default-logging
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+
+  # Base de datos de logs (7 días de retención)
+  loki:
+    image: grafana/loki:3.5.1
+    container_name: loki
+    restart: unless-stopped
+    logging: *default-logging
+    command: -config.file=/etc/loki/config.yml
+    volumes:
+      - ./monitoring/loki/loki-config.yml:/etc/loki/config.yml:ro
+      - loki_data:/loki
+
+  # Agente recolector: lee los logs de todos los contenedores y los envía a Loki
+  alloy:
+    image: grafana/alloy:v1.9.2
+    container_name: alloy
+    restart: unless-stopped
+    logging: *default-logging
+    depends_on:
+      - loki
+    command:
+      - run
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy/config.alloy
+    volumes:
+      - ./monitoring/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - alloy_data:/var/lib/alloy/data
+
+  # Métricas del servidor (CPU, RAM, disco, red). Lee el sistema del host en solo lectura.
+  node-exporter:
+    image: prom/node-exporter:v1.9.1
+    container_name: node-exporter
+    restart: unless-stopped
+    logging: *default-logging
+    pid: host
+    command:
+      - --path.rootfs=/host
+    volumes:
+      - /:/host:ro,rslave
+
+  # Métricas por contenedor (CPU, RAM, red de cada uno).
+  # v0.55+ es necesaria con Docker 29: el "containerd image store" (por defecto
+  # en Docker 29) no es compatible con versiones anteriores de cAdvisor.
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.55.1
+    container_name: cadvisor
+    restart: unless-stopped
+    logging: *default-logging
+    privileged: true
+    devices:
+      - /dev/kmsg
+    command:
+      - --docker_only=true
+      - --housekeeping_interval=15s
+      - --store_container_labels=false
+      - --disable_metrics=percpu,sched,tcp,udp,advtcp,disk,diskIO,hugetlb,referenced_memory,cpu_topology,resctrl,memory_numa,perf_event,process
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+
 volumes:
   calendario_pgdata:
+  grafana_data:
+  prometheus_data:
+  loki_data:
+  alloy_data:
