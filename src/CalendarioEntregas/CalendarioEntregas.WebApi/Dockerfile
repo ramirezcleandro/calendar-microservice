@@ -4,6 +4,9 @@ WORKDIR /app
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 WORKDIR /src
 
+# Fuentes de NuGet (incluye el paquete local Joselct.Outbox.MediatR, ver nuget.config)
+COPY ["nuget.config", "."]
+COPY ["packages-local/", "packages-local/"]
 COPY ["CalendarioEntregas.WebApi/CalendarioEntregas.WebApi.csproj", "CalendarioEntregas.WebApi/"]
 COPY ["CalendarioEntregas.Application/CalendarioEntregas.Application.csproj", "CalendarioEntregas.Application/"]
 COPY ["CalendarioEntregas.Domain/CalendarioEntregas.Domain.csproj", "CalendarioEntregas.Domain/"]

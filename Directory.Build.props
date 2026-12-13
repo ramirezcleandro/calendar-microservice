@@ -5,6 +5,15 @@
 		Agregar aquí paquetes de análisis que deben estar en todos los proyectos.
 	-->
 
+	<PropertyGroup>
+		<!--
+			Todos los proyectos (incluido tests/) usan el mismo nuget.config, que vive
+			dentro del contexto de Docker (src/CalendarioEntregas) para que la imagen
+			también lo use. Ver el comentario en ese archivo.
+		-->
+		<RestoreConfigFile>$(MSBuildThisFileDirectory)src/CalendarioEntregas/nuget.config</RestoreConfigFile>
+	</PropertyGroup>
+
 	<ItemGroup>
 		<!-- Analizador de Sonar: detecta bugs, code smells y vulnerabilidades en build -->
 		<PackageReference Include="SonarAnalyzer.CSharp" Version="10.7.0.110445">
