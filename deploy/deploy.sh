@@ -36,7 +36,7 @@ echo "==> Descargando imágenes (API tag: $IMAGE_TAG)"
 echo "==> Levantando servicios"
 "${COMPOSE[@]}" up -d --remove-orphans
 
-if [ "$MONITORING_BEFORE" != "$MONITORING_AFTER" ]; then
+if [[ "$MONITORING_BEFORE" != "$MONITORING_AFTER" ]]; then
 	echo "==> Configuración de monitoreo modificada: reiniciando el stack de monitoreo"
 	"${COMPOSE[@]}" restart prometheus loki alloy grafana
 fi
@@ -54,7 +54,7 @@ for i in $(seq 1 30); do
 	sleep 5
 done
 
-if [ "$API_OK" = false ]; then
+if [[ "$API_OK" == false ]]; then
 	echo "El servicio no respondió en /health"
 	docker logs --tail 50 calendario-webapi
 	exit 1

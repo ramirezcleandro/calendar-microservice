@@ -58,6 +58,6 @@ bash "$APP_DIR/deploy/deploy.sh" latest
 
 echo
 echo "Servidor listo:"
-echo "  API:     http://<IP>:7020/swagger"
-echo "  Grafana: http://<IP>:3000  (usuario: admin)"
+echo "  API:     <IP-del-servidor>:7020/swagger"
+echo "  Grafana: <IP-del-servidor>:3000  (usuario: admin)"
 echo "  Contraseña de Grafana: grep GRAFANA_ADMIN_PASSWORD $ENV_FILE"
