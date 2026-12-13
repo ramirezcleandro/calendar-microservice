@@ -1,0 +1,13 @@
+# Provisioning: Grafana carga los dashboards JSON de esta carpeta al arrancar
+# y los vuelve a leer cada 30 s (si se despliega una versión nueva, se actualizan).
+apiVersion: 1
+
+providers:
+  - name: nutricenter
+    folder: NutriCenter - Calendario de Entregas
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false # la fuente de verdad es Git, no la UI
+    updateIntervalSeconds: 30
+    options:
+      path: /var/lib/grafana/dashboards
