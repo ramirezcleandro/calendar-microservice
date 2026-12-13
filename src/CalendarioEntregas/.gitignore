@@ -11,9 +11,6 @@ obj/
 *.suo
 *.sln.docstates
 
-## Entity Framework Migrations
-Migrations/
-
 ## Dependencies
 packages/
 node_modules/
